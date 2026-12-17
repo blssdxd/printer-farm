@@ -33,13 +33,15 @@ class AlarmService {
 
     final details = NotificationDetails(
       android: AndroidNotificationDetails(
-        soundEnabled ? 'printer_done_sound' : 'printer_done_silent',
-        soundEnabled ? 'Окончание печати (со звуком)' : 'Окончание печати (без звука)',
+        soundEnabled ? 'printer_alarm_v2' : 'printer_silent_v2',
+        soundEnabled ? 'Таймеры 3D-принтеров (Звук)' : 'Таймеры 3D-принтеров (Тихо)',
         importance: Importance.max,
-        priority: Priority.high,
+        priority: Priority.max,
+        fullScreenIntent: true,
+        category: AndroidNotificationCategory.alarm,
         playSound: soundEnabled,
         enableVibration: true,
-        vibrationPattern: Int64List.fromList([0, 500, 200, 500, 200, 800]),
+        vibrationPattern: Int64List.fromList([0, 600, 200, 600, 200, 900]),
       ),
     );
 
