@@ -2,10 +2,61 @@ import 'dart:math';
 import 'dart:typed_data';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:timezone/data/latest_all.dart' as tz;
+import 'package:timezone/timezone.dart' as tz;
 
 class AlarmService {
   static final AudioPlayer _player = AudioPlayer();
+  static final FlutterLocalNotificationsPlugin _notifs = FlutterLocalNotificationsPlugin();
   static Uint8List? _cachedWav;
+
+  static Future<void> init() async {
+    tz.initializeTimeZones();
+    const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
+    await _notifs.initialize(const InitializationSettings(android: androidInit));
+
+    final androidPlugin = _notifs.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+    await androidPlugin?.requestNotificationsPermission();
+    await androidPlugin?.requestExactAlarmsPermission();
+  }
+
+  static Future<void> scheduleNotification({
+    required int printerId,
+    required String printerName,
+    required String comment,
+    required int endTimeMs,
+    required bool soundEnabled,
+  }) async {
+    final notifId = printerId.remainder(100000);
+    final scheduleDate = tz.TZDateTime.fromMillisecondsSinceEpoch(tz.local, endTimeMs);
+
+    final details = NotificationDetails(
+      android: AndroidNotificationDetails(
+        soundEnabled ? 'printer_done_sound' : 'printer_done_silent',
+        soundEnabled ? 'Окончание печати (со звуком)' : 'Окончание печати (без звука)',
+        importance: Importance.max,
+        priority: Priority.high,
+        playSound: soundEnabled,
+        enableVibration: true,
+        vibrationPattern: Int64List.fromList([0, 500, 200, 500, 200, 800]),
+      ),
+    );
+
+    await _notifs.zonedSchedule(
+      notifId,
+      'Печать завершена: $printerName',
+      comment.isEmpty ? 'Деталь готова, можно снимать со стола.' : comment,
+      scheduleDate,
+      details,
+      androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+      uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
+    );
+  }
+
+  static Future<void> cancelNotification(int printerId) async {
+    await _notifs.cancel(printerId.remainder(100000));
+  }
 
   static Uint8List _buildBeepWav() {
     if (_cachedWav != null) return _cachedWav!;
