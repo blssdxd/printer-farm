@@ -38,6 +38,7 @@ class _MapScreenState extends State<MapScreen> with SingleTickerProviderStateMix
   bool soundEnabled = true;
   Timer? _ticker;
   late AnimationController _pulse;
+  int _lastActiveCount = -1;
 
   @override
   void initState() {
@@ -85,15 +86,32 @@ class _MapScreenState extends State<MapScreen> with SingleTickerProviderStateMix
   void _onTick() {
     final now = DateTime.now().millisecondsSinceEpoch;
     bool needSave = false;
+    int activeRunning = 0;
+
     for (var r in rows) {
       for (var p in [...r.leftRack, ...r.rightRack]) {
-        if (p.endTime != null && p.endTime! <= now && !p.alerted) {
-          p.alerted = true;
-          needSave = true;
-          AlarmService.trigger(soundEnabled: soundEnabled);
+        if (p.endTime != null) {
+          if (p.endTime! > now) {
+            activeRunning++;
+          } else if (!p.alerted) {
+            p.alerted = true;
+            needSave = true;
+            AlarmService.triggerAlarm(
+              printerId: p.id,
+              printerName: p.name,
+              comment: p.comment,
+              soundEnabled: soundEnabled,
+            );
+          }
         }
       }
     }
+
+    if (activeRunning != _lastActiveCount) {
+      _lastActiveCount = activeRunning;
+      AlarmService.updateForegroundStatus(activeRunning);
+    }
+
     if (needSave) _saveData();
     if (mounted) setState(() {});
   }
@@ -126,7 +144,9 @@ class _MapScreenState extends State<MapScreen> with SingleTickerProviderStateMix
             onPressed: () {
               setState(() => soundEnabled = !soundEnabled);
               _saveData();
-              if (soundEnabled) AlarmService.trigger(soundEnabled: true);
+              if (soundEnabled) {
+                AlarmService.triggerAlarm(printerId: 0, printerName: 'Проверка звука', comment: 'Громкость в норме', soundEnabled: true);
+              }
             },
           ),
           Padding(
@@ -174,33 +194,13 @@ class _MapScreenState extends State<MapScreen> with SingleTickerProviderStateMix
   Widget _buildSector(int idx) => RowSectorWidget(
         row: rows[idx],
         pulse: _pulse,
-        onDeleteRow: () {
-          for (var p in [...rows[idx].leftRack, ...rows[idx].rightRack]) {
-            AlarmService.cancelNotification(p.id);
-          }
-          setState(() => rows.removeAt(idx));
-          _saveData();
-        },
+        onDeleteRow: () { setState(() => rows.removeAt(idx)); _saveData(); },
         onChanged: () { setState(() {}); _saveData(); },
         onTapPrinter: (p, rack) => showPrinterSheet(
           context: context,
           p: p,
           parentList: rack,
-          onUpdate: (addG) {
-            if (p.endTime != null) {
-              AlarmService.scheduleNotification(
-                printerId: p.id,
-                printerName: p.name,
-                comment: p.comment,
-                endTimeMs: p.endTime!,
-                soundEnabled: soundEnabled,
-              );
-            } else {
-              AlarmService.cancelNotification(p.id);
-            }
-            setState(() => totalGrams += addG);
-            _saveData();
-          },
+          onUpdate: (addG) { setState(() => totalGrams += addG); _saveData(); },
         ),
       );
 }
