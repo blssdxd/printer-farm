@@ -10,6 +10,7 @@ dependencies:
   flutter:
     sdk: flutter
   shared_preferences: ^2.3.2
+  audioplayers: ^6.1.0
 
 flutter:
   uses-material-design: true
