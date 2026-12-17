@@ -30,8 +30,13 @@ class RowSectorWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(6),
-      decoration: BoxDecoration(color: const Color(0xFF161616), borderRadius: BorderRadius.circular(10), border: Border.all(color: const Color(0xFF2C2C2C))),
+      decoration: BoxDecoration(
+        color: const Color(0xFF161616),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: const Color(0xFF2C2C2C)),
+      ),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -40,15 +45,19 @@ class RowSectorWidget extends StatelessWidget {
               InkWell(onTap: onDeleteRow, child: const Icon(Icons.close, size: 14, color: Colors.grey)),
             ],
           ),
-          const SizedBox(height: 4),
-          Expanded(
+          const SizedBox(height: 5),
+          IntrinsicHeight(
             child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Expanded(child: _buildRack(row.leftRack, 'Л')),
                 Container(
                   width: 14,
                   alignment: Alignment.center,
-                  child: RotatedBox(quarterTurns: 3, child: Text('ПРОХОД', style: TextStyle(fontSize: 8, letterSpacing: 1.5, color: Colors.white.withOpacity(0.18)))),
+                  child: RotatedBox(
+                    quarterTurns: 3,
+                    child: Text('ПРОХОД', style: TextStyle(fontSize: 8, letterSpacing: 1.5, color: Colors.white.withOpacity(0.18))),
+                  ),
                 ),
                 Expanded(child: _buildRack(row.rightRack, 'П')),
               ],
@@ -64,15 +73,13 @@ class RowSectorWidget extends StatelessWidget {
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(color: const Color(0xFF111111), borderRadius: BorderRadius.circular(6)),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Expanded(
-            child: ListView.separated(
-              itemCount: rack.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 4),
-              itemBuilder: (_, i) => _buildTile(rack[i], rack),
-            ),
-          ),
-          const SizedBox(height: 3),
+          for (int i = 0; i < rack.length; i++) ...[
+            if (i > 0) const SizedBox(height: 4),
+            _buildTile(rack[i], rack),
+          ],
+          const SizedBox(height: 4),
           InkWell(
             onTap: () {
               rack.add(Printer(id: DateTime.now().millisecondsSinceEpoch, name: '$side-${rack.length + 1}'));
@@ -80,7 +87,7 @@ class RowSectorWidget extends StatelessWidget {
             },
             child: Container(
               width: double.infinity,
-              padding: const EdgeInsets.symmetric(vertical: 2),
+              padding: const EdgeInsets.symmetric(vertical: 3),
               decoration: BoxDecoration(color: const Color(0xFF222222), borderRadius: BorderRadius.circular(4)),
               child: const Icon(Icons.add, size: 13, color: Colors.grey),
             ),
@@ -100,7 +107,8 @@ class RowSectorWidget extends StatelessWidget {
       builder: (_, __) => GestureDetector(
         onTap: () => onTapPrinter(p, rack),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
           decoration: BoxDecoration(
             color: isRun ? const Color(0xFF172E1A) : (isDone ? Color.lerp(const Color(0xFF5C1313), const Color(0xFF9E1B1B), pulse.value)! : const Color(0xFF202020)),
             borderRadius: BorderRadius.circular(5),
@@ -116,12 +124,13 @@ class RowSectorWidget extends StatelessWidget {
                   if (p.comment.isNotEmpty) const Icon(Icons.sticky_note_2, size: 10, color: Colors.amberAccent),
                 ],
               ),
-              const SizedBox(height: 2),
+              const SizedBox(height: 1),
               Text(
                 p.endTime != null ? _formatShort(diff) : 'Свободен',
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: isDone ? Colors.white : (isRun ? const Color(0xFFA5D6A7) : Colors.grey), fontFeatures: const [FontFeature.tabularFigures()]),
+                style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: isDone ? Colors.white : (isRun ? const Color(0xFFA5D6A7) : Colors.grey), fontFeatures: const [FontFeature.tabularFigures()]),
               ),
-              if (p.comment.isNotEmpty) Text(p.comment, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 8.5, color: Colors.white60)),
+              if (p.comment.isNotEmpty)
+                Text(p.comment, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 8.5, color: Colors.white60)),
             ],
           ),
         ),
