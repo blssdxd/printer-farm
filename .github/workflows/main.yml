@@ -15,9 +15,23 @@ jobs:
           channel: 'stable'
       - name: Initialize Android files
         run: flutter create --platforms=android .
-      - name: Add Permissions to AndroidManifest
+      - name: Configure AndroidManifest and Desugaring
         run: |
           sed -i 's/<application/<uses-permission android:name="android.permission.VIBRATE"\/>\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"\/>\n    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"\/>\n    <uses-permission android:name="android.permission.USE_EXACT_ALARM"\/>\n    <application/' android/app/src/main/AndroidManifest.xml
+          python3 -c '
+          import glob
+          for path in glob.glob("android/app/build.gradle*"):
+              with open(path, "r") as f:
+                  txt = f.read()
+              if "build.gradle.kts" in path:
+                  txt = txt.replace("compileOptions {", "compileOptions {\n        isCoreLibraryDesugaringEnabled = true")
+                  txt += "\ndependencies {\n    coreLibraryDesugaring(\"com.android.tools:desugar_jdk_libs:2.1.4\")\n}\n"
+              else:
+                  txt = txt.replace("compileOptions {", "compileOptions {\n        coreLibraryDesugaringEnabled true")
+                  txt += "\ndependencies {\n    coreLibraryDesugaring \"com.android.tools:desugar_jdk_libs:2.1.4\"\n}\n"
+              with open(path, "w") as f:
+                  f.write(txt)
+          '
       - name: Get dependencies
         run: flutter pub get
       - name: Build APK
