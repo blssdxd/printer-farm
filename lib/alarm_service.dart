@@ -16,7 +16,6 @@ class AlarmService {
     await androidPlugin?.requestNotificationsPermission();
   }
 
-  // Постоянный тихий статус в шторке, чтобы Honor MagicOS не убивал приложение в фоне
   static Future<void> updateForegroundStatus(int activeCount) async {
     if (activeCount <= 0) {
       await _notifs.cancel(999999);
@@ -42,7 +41,6 @@ class AlarmService {
     );
   }
 
-  // Мгновенный пуш + громкий звук + вибрация при окончании печати
   static Future<void> triggerAlarm({
     required int printerId,
     required String printerName,
@@ -51,11 +49,13 @@ class AlarmService {
   }) async {
     final details = NotificationDetails(
       android: AndroidNotificationDetails(
-        'printer_done_channel',
-        'Окончание печати',
+        soundEnabled ? 'printer_done_alarm_v3' : 'printer_done_silent_v3',
+        soundEnabled ? 'Окончание печати (Звук)' : 'Окончание печати (Без звука)',
         importance: Importance.max,
         priority: Priority.max,
-        playSound: false, // Звук играем сами через AudioPlayer на 100% громкости
+        category: AndroidNotificationCategory.alarm,
+        audioAttributesUsage: AudioAttributesUsage.alarm,
+        playSound: soundEnabled,
         enableVibration: true,
         vibrationPattern: Int64List.fromList([0, 600, 200, 600, 200, 900]),
       ),
