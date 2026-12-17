@@ -1,5 +1,5 @@
 name: printer_farm
-description: 3D Printer Farm Monitor
+description: 3D Printer Farm Map
 publish_to: 'none'
 version: 1.0.0+1
 
