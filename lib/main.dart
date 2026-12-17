@@ -7,7 +7,11 @@ import 'farm_models.dart';
 import 'printer_sheet.dart';
 import 'row_sector.dart';
 
-void main() => runApp(const PrinterFarmApp());
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await AlarmService.init();
+  runApp(const PrinterFarmApp());
+}
 
 class PrinterFarmApp extends StatelessWidget {
   const PrinterFarmApp({super.key});
@@ -170,13 +174,33 @@ class _MapScreenState extends State<MapScreen> with SingleTickerProviderStateMix
   Widget _buildSector(int idx) => RowSectorWidget(
         row: rows[idx],
         pulse: _pulse,
-        onDeleteRow: () { setState(() => rows.removeAt(idx)); _saveData(); },
+        onDeleteRow: () {
+          for (var p in [...rows[idx].leftRack, ...rows[idx].rightRack]) {
+            AlarmService.cancelNotification(p.id);
+          }
+          setState(() => rows.removeAt(idx));
+          _saveData();
+        },
         onChanged: () { setState(() {}); _saveData(); },
         onTapPrinter: (p, rack) => showPrinterSheet(
           context: context,
           p: p,
           parentList: rack,
-          onUpdate: (addG) { setState(() => totalGrams += addG); _saveData(); },
+          onUpdate: (addG) {
+            if (p.endTime != null) {
+              AlarmService.scheduleNotification(
+                printerId: p.id,
+                printerName: p.name,
+                comment: p.comment,
+                endTimeMs: p.endTime!,
+                soundEnabled: soundEnabled,
+              );
+            } else {
+              AlarmService.cancelNotification(p.id);
+            }
+            setState(() => totalGrams += addG);
+            _saveData();
+          },
         ),
       );
 }
