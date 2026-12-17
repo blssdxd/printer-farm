@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'alarm_service.dart';
 import 'farm_models.dart';
 import 'printer_sheet.dart';
 import 'row_sector.dart';
@@ -86,20 +86,12 @@ class _MapScreenState extends State<MapScreen> with SingleTickerProviderStateMix
         if (p.endTime != null && p.endTime! <= now && !p.alerted) {
           p.alerted = true;
           needSave = true;
-          _triggerAlarm();
+          AlarmService.trigger(soundEnabled: soundEnabled);
         }
       }
     }
     if (needSave) _saveData();
     if (mounted) setState(() {});
-  }
-
-  Future<void> _triggerAlarm() async {
-    for (int i = 0; i < 3; i++) {
-      if (soundEnabled) await SystemSound.play(SystemSoundType.alert);
-      await HapticFeedback.vibrate();
-      await Future.delayed(const Duration(milliseconds: 350));
-    }
   }
 
   @override
@@ -127,7 +119,11 @@ class _MapScreenState extends State<MapScreen> with SingleTickerProviderStateMix
           IconButton(
             iconSize: 20,
             icon: Icon(soundEnabled ? Icons.notifications_active : Icons.notifications_off, color: soundEnabled ? Colors.lightBlueAccent : Colors.grey),
-            onPressed: () { setState(() => soundEnabled = !soundEnabled); _saveData(); if (soundEnabled) _triggerAlarm(); },
+            onPressed: () {
+              setState(() => soundEnabled = !soundEnabled);
+              _saveData();
+              if (soundEnabled) AlarmService.trigger(soundEnabled: true);
+            },
           ),
           Padding(
             padding: const EdgeInsets.only(right: 8, top: 6, bottom: 6),
@@ -150,28 +146,37 @@ class _MapScreenState extends State<MapScreen> with SingleTickerProviderStateMix
           ),
         ],
       ),
-      body: GridView.builder(
+      body: SingleChildScrollView(
         padding: const EdgeInsets.all(8),
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 2,
-          crossAxisSpacing: 8,
-          mainAxisSpacing: 8,
-          childAspectRatio: 0.72,
-        ),
-        itemCount: rows.length,
-        itemBuilder: (_, idx) => RowSectorWidget(
-          row: rows[idx],
-          pulse: _pulse,
-          onDeleteRow: () { setState(() => rows.removeAt(idx)); _saveData(); },
-          onChanged: () { setState(() {}); _saveData(); },
-          onTapPrinter: (p, rack) => showPrinterSheet(
-            context: context,
-            p: p,
-            parentList: rack,
-            onUpdate: (addG) { setState(() => totalGrams += addG); _saveData(); },
-          ),
+        child: Column(
+          children: [
+            for (int i = 0; i < rows.length; i += 2) ...[
+              if (i > 0) const SizedBox(height: 8),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: _buildSector(i)),
+                  const SizedBox(width: 8),
+                  Expanded(child: i + 1 < rows.length ? _buildSector(i + 1) : const SizedBox()),
+                ],
+              ),
+            ],
+          ],
         ),
       ),
     );
   }
+
+  Widget _buildSector(int idx) => RowSectorWidget(
+        row: rows[idx],
+        pulse: _pulse,
+        onDeleteRow: () { setState(() => rows.removeAt(idx)); _saveData(); },
+        onChanged: () { setState(() {}); _saveData(); },
+        onTapPrinter: (p, rack) => showPrinterSheet(
+          context: context,
+          p: p,
+          parentList: rack,
+          onUpdate: (addG) { setState(() => totalGrams += addG); _saveData(); },
+        ),
+      );
 }
