@@ -3,8 +3,6 @@ import 'dart:typed_data';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:timezone/data/latest_all.dart' as tz;
-import 'package:timezone/timezone.dart' as tz;
 
 class AlarmService {
   static final AudioPlayer _player = AudioPlayer();
@@ -12,58 +10,83 @@ class AlarmService {
   static Uint8List? _cachedWav;
 
   static Future<void> init() async {
-    tz.initializeTimeZones();
     const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
     await _notifs.initialize(const InitializationSettings(android: androidInit));
-
     final androidPlugin = _notifs.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
     await androidPlugin?.requestNotificationsPermission();
-    await androidPlugin?.requestExactAlarmsPermission();
   }
 
-  static Future<void> scheduleNotification({
+  // Постоянный тихий статус в шторке, чтобы Honor MagicOS не убивал приложение в фоне
+  static Future<void> updateForegroundStatus(int activeCount) async {
+    if (activeCount <= 0) {
+      await _notifs.cancel(999999);
+      return;
+    }
+    const details = NotificationDetails(
+      android: AndroidNotificationDetails(
+        'farm_status_channel',
+        'Статус работы 3D-фермы',
+        importance: Importance.low,
+        priority: Priority.low,
+        ongoing: true,
+        autoCancel: false,
+        playSound: false,
+        enableVibration: false,
+      ),
+    );
+    await _notifs.show(
+      999999,
+      'Контроль 3D-принтеров активен',
+      'В работе принтеров: $activeCount',
+      details,
+    );
+  }
+
+  // Мгновенный пуш + громкий звук + вибрация при окончании печати
+  static Future<void> triggerAlarm({
     required int printerId,
     required String printerName,
     required String comment,
-    required int endTimeMs,
     required bool soundEnabled,
   }) async {
-    final notifId = printerId.remainder(100000);
-    final scheduleDate = tz.TZDateTime.fromMillisecondsSinceEpoch(tz.local, endTimeMs);
-
     final details = NotificationDetails(
       android: AndroidNotificationDetails(
-        soundEnabled ? 'printer_alarm_v2' : 'printer_silent_v2',
-        soundEnabled ? 'Таймеры 3D-принтеров (Звук)' : 'Таймеры 3D-принтеров (Тихо)',
+        'printer_done_channel',
+        'Окончание печати',
         importance: Importance.max,
         priority: Priority.max,
-        fullScreenIntent: true,
-        category: AndroidNotificationCategory.alarm,
-        playSound: soundEnabled,
+        playSound: false, // Звук играем сами через AudioPlayer на 100% громкости
         enableVibration: true,
         vibrationPattern: Int64List.fromList([0, 600, 200, 600, 200, 900]),
       ),
     );
 
-    await _notifs.zonedSchedule(
-      notifId,
+    await _notifs.show(
+      printerId.remainder(100000),
       'Печать завершена: $printerName',
       comment.isEmpty ? 'Деталь готова, можно снимать со стола.' : comment,
-      scheduleDate,
       details,
-      androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-      uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
     );
-  }
 
-  static Future<void> cancelNotification(int printerId) async {
-    await _notifs.cancel(printerId.remainder(100000));
+    if (soundEnabled) {
+      try {
+        await _player.stop();
+        await _player.setReleaseMode(ReleaseMode.stop);
+        await _player.setVolume(1.0);
+        await _player.play(BytesSource(_buildBeepWav()));
+      } catch (_) {}
+    }
+
+    for (int i = 0; i < 4; i++) {
+      await HapticFeedback.heavyImpact();
+      await Future.delayed(const Duration(milliseconds: 220));
+    }
   }
 
   static Uint8List _buildBeepWav() {
     if (_cachedWav != null) return _cachedWav!;
     const sampleRate = 22050;
-    const durationSec = 0.8;
+    const durationSec = 0.9;
     final numSamples = (sampleRate * durationSec).toInt();
     final dataSize = numSamples * 2;
     final byteData = ByteData(44 + dataSize);
@@ -90,26 +113,12 @@ class AlarmService {
 
     for (int i = 0; i < numSamples; i++) {
       final t = i / sampleRate;
-      final isBeep = (t < 0.18) || (t >= 0.28 && t < 0.46) || (t >= 0.56 && t < 0.78);
+      final isBeep = (t < 0.2) || (t >= 0.3 && t < 0.5) || (t >= 0.6 && t < 0.85);
       final sample = isBeep ? (sin(2 * pi * 950 * t) * 32000).toInt() : 0;
       byteData.setInt16(44 + i * 2, sample, Endian.little);
     }
 
     _cachedWav = byteData.buffer.asUint8List();
     return _cachedWav!;
-  }
-
-  static Future<void> trigger({required bool soundEnabled}) async {
-    if (soundEnabled) {
-      try {
-        await _player.stop();
-        await _player.setVolume(1.0);
-        await _player.play(BytesSource(_buildBeepWav()));
-      } catch (_) {}
-    }
-    for (int i = 0; i < 4; i++) {
-      await HapticFeedback.heavyImpact();
-      await Future.delayed(const Duration(milliseconds: 220));
-    }
   }
 }
